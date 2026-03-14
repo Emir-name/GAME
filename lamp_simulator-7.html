@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lamp Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{--yellow:#FFD600;--brightness:1;}
+body{background:#000;font-family:'Rajdhani',sans-serif;overflow:hidden;height:100vh;width:100vw;display:flex;align-items:center;justify-content:center;color:#fff;}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,0.025) 0px,rgba(0,0,0,0.025) 1px,transparent 1px,transparent 3px);pointer-events:none;z-index:9999;}
+
+/* ═══════════════════════ MENU ROOM ═══════════════════════ */
+#menu{
+  position:absolute;inset:0;z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:0;transition:opacity 0.8s ease,transform 0.8s ease;overflow:hidden;
+}
+#menu.hide{opacity:0;transform:translateY(-60px);pointer-events:none;}
+
+/* Room background */
+#menu-room{position:absolute;inset:0;z-index:0;pointer-events:none;}
+
+/* Wallpaper */
+#menu-room .wall{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%,rgba(30,50,100,0.4) 0%,transparent 70%),
+    linear-gradient(180deg,#0d1a3a 0%,#111e42 40%,#0a1530 100%);
+}
+/* Subtle wallpaper stripes */
+#menu-room .wall::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0px,transparent 58px,rgba(255,255,255,0.018) 58px,rgba(255,255,255,0.018) 60px);
+}
+#menu-room .wall::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent 0px,transparent 58px,rgba(255,255,255,0.018) 58px,rgba(255,255,255,0.018) 60px);
+}
+
+/* Floor */
+#menu-room .floor{
+  position:absolute;bottom:0;left:0;right:0;height:30%;
+  background:linear-gradient(180deg,#1a1008 0%,#120c05 100%);
+  border-top:2px solid rgba(255,180,60,0.15);
+}
+#menu-room .floor::before{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0px,transparent 78px,rgba(255,160,40,0.06) 78px,rgba(255,160,40,0.06) 80px);
+}
+
+/* Wall lamp above shelf */
+#wall-lamp-svg{position:absolute;right:calc(50% - 320px);top:18%;width:40px;filter:drop-shadow(0 0 8px rgba(255,200,80,0.3));}
+#wall-lamp-svg.wl-on{filter:drop-shadow(0 0 18px rgba(255,200,60,0.9)) drop-shadow(0 0 40px rgba(255,160,0,0.5));}
+
+/* Shelf unit */
+#shelf-wrap{
+  position:absolute;
+  right:calc(50% - 380px);
+  bottom:28%;
+  width:220px;
+}
+
+.shelf-board{
+  width:100%;height:14px;
+  background:linear-gradient(180deg,#8B6914 0%,#6B4F0E 60%,#4a3508 100%);
+  border-radius:2px;
+  box-shadow:0 4px 16px rgba(0,0,0,0.6),inset 0 1px 0 rgba(255,255,255,0.12);
+  position:relative;z-index:2;
+}
+.shelf-board::after{content:'';position:absolute;bottom:-4px;left:0;right:0;height:4px;background:rgba(0,0,0,0.4);border-radius:0 0 2px 2px;}
+
+.shelf-items{
+  position:absolute;bottom:14px;left:6px;
+  display:flex;align-items:flex-end;gap:4px;z-index:3;
+}
+
+/* Books */
+.book{
+  border-radius:1px 3px 3px 1px;
+  box-shadow:2px 0 6px rgba(0,0,0,0.5),inset -2px 0 4px rgba(0,0,0,0.3);
+  position:relative;flex-shrink:0;
+}
+.book::after{content:'';position:absolute;left:3px;top:4px;bottom:4px;width:1px;background:rgba(255,255,255,0.08);}
+
+/* Shelf lamp */
+.shelf-lamp{flex-shrink:0;position:relative;}
+#shelf-lamp-glow{
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:60px;height:60px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,200,50,0.5) 0%,transparent 70%);
+  opacity:0;transition:opacity 0.6s;pointer-events:none;
+}
+#shelf-lamp-svg{width:32px;height:44px;display:block;}
+
+/* Shelf bracket */
+.shelf-bracket{
+  position:absolute;bottom:-40px;right:10px;
+  width:12px;height:40px;
+  background:linear-gradient(180deg,#6B4F0E,#3a2a06);
+  border-radius:0 0 3px 3px;
+}
+.shelf-bracket2{right:auto;left:10px;}
+
+/* Dim overlay on menu so UI is readable */
+#menu-dim{position:absolute;inset:0;background:rgba(0,0,0,0.35);z-index:1;pointer-events:none;}
+
+/* Menu UI panel */
+#menu-ui{
+  position:relative;z-index:20;
+  display:flex;flex-direction:column;align-items:center;gap:22px;
+  padding:36px 48px;
+  background:rgba(5,8,20,0.72);
+  border:1px solid rgba(255,214,0,0.15);
+  clip-path:polygon(16px 0%,100% 0%,calc(100% - 16px) 100%,0% 100%);
+  backdrop-filter:blur(12px);
+  box-shadow:0 0 80px rgba(0,0,0,0.8);
+  pointer-events:auto;
+}
+
+.menu-title{font-family:'Orbitron',monospace;font-size:clamp(1.8rem,6vw,4rem);font-weight:900;color:var(--yellow);letter-spacing:0.12em;text-transform:uppercase;text-shadow:0 0 20px rgba(255,214,0,0.8),0 0 60px rgba(255,170,0,0.5);animation:titlePulse 3s ease-in-out infinite;}
+@keyframes titlePulse{0%,100%{text-shadow:0 0 20px rgba(255,214,0,0.8),0 0 60px rgba(255,170,0,0.5);}50%{text-shadow:0 0 35px rgba(255,214,0,1),0 0 90px rgba(255,170,0,0.8);}}
+.menu-sub{font-size:0.88rem;letter-spacing:0.42em;color:rgba(255,214,0,0.32);text-transform:uppercase;margin-top:-14px;}
+.menu-deco{width:240px;height:1px;background:linear-gradient(90deg,transparent,var(--yellow),transparent);opacity:0.28;}
+
+/* Balance + XP row */
+.menu-stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center;}
+.stat-pill{display:flex;align-items:center;gap:8px;background:rgba(255,214,0,0.05);border:1px solid rgba(255,214,0,0.16);padding:8px 20px;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);}
+.stat-pill .si{font-size:1.1rem;}
+.stat-pill .sv{font-family:'Orbitron',monospace;font-size:0.95rem;color:var(--yellow);font-weight:700;}
+.stat-pill .sl{font-size:0.7rem;letter-spacing:0.18em;color:rgba(255,214,0,0.4);text-transform:uppercase;}
+
+/* XP bar in menu */
+.xp-bar-wrap{width:100%;max-width:260px;}
+.xp-bar-label{display:flex;justify-content:space-between;font-size:0.68rem;letter-spacing:0.16em;color:rgba(255,214,0,0.4);text-transform:uppercase;margin-bottom:4px;}
+.xp-bar-bg{height:4px;background:rgba(255,214,0,0.1);border-radius:2px;}
+.xp-bar-fill{height:4px;background:linear-gradient(90deg,var(--yellow),#fff);border-radius:2px;transition:width 0.5s ease;}
+
+.menu-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+.btn-m{font-family:'Orbitron',monospace;font-size:0.78rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;border:none;padding:13px 28px;cursor:pointer;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);transition:all 0.22s ease;}
+.btn-m.p{color:#000;background:var(--yellow);box-shadow:0 0 30px rgba(255,214,0,0.3);}
+.btn-m.p:hover{background:#fff;box-shadow:0 0 50px rgba(255,214,0,0.6);transform:scale(1.05);}
+.btn-m.s{color:rgba(255,214,0,0.7);background:transparent;border:1.5px solid rgba(255,214,0,0.25);}
+.btn-m.s:hover{color:#000;background:var(--yellow);border-color:var(--yellow);transform:scale(1.05);}
+.btn-m:active{transform:scale(0.95)!important;}
+
+/* Promo */
+.promo-wrap{display:flex;gap:0;align-items:stretch;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);}
+.promo-input{font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;background:rgba(255,214,0,0.04);border:1.5px solid rgba(255,214,0,0.2);border-right:none;color:rgba(255,214,0,0.8);padding:11px 16px;outline:none;width:190px;transition:border-color 0.2s,background 0.2s;}
+.promo-input::placeholder{color:rgba(255,214,0,0.2);}
+.promo-input:focus{border-color:rgba(255,214,0,0.5);background:rgba(255,214,0,0.07);}
+.promo-btn{font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;background:rgba(255,214,0,0.1);border:1.5px solid rgba(255,214,0,0.2);color:rgba(255,214,0,0.65);padding:11px 16px;cursor:pointer;transition:all 0.2s;}
+.promo-btn:hover{background:var(--yellow);color:#000;border-color:var(--yellow);}
+.promo-msg{font-family:'Orbitron',monospace;font-size:0.6rem;letter-spacing:0.12em;text-align:center;height:14px;transition:all 0.3s;}
+.promo-msg.ok{color:#44ff88;text-shadow:0 0 8px rgba(68,255,136,0.5);}
+.promo-msg.err{color:#ff4444;text-shadow:0 0 8px rgba(255,68,68,0.5);}
+.promo-msg.used{color:rgba(255,214,0,0.3);}
+
+/* ═══════════════════════ OVERLAYS ═══════════════════════ */
+.overlay{position:absolute;inset:0;background:rgba(0,0,0,0.97);z-index:200;display:flex;flex-direction:column;align-items:center;padding:52px 20px 30px;overflow-y:auto;opacity:0;pointer-events:none;transition:opacity 0.3s ease;}
+.overlay.open{opacity:1;pointer-events:all;}
+.ov-title{font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;color:var(--yellow);letter-spacing:0.22em;text-transform:uppercase;margin-bottom:4px;text-shadow:0 0 18px rgba(255,214,0,0.4);}
+.ov-sub{font-size:0.8rem;letter-spacing:0.26em;color:rgba(255,214,0,0.32);text-transform:uppercase;margin-bottom:26px;}
+.ov-back{position:absolute;top:15px;left:18px;font-family:'Orbitron',monospace;font-size:0.6rem;letter-spacing:0.16em;color:rgba(255,214,0,0.5);background:transparent;border:1px solid rgba(255,214,0,0.18);padding:7px 13px;cursor:pointer;clip-path:polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%);transition:all 0.2s;}
+.ov-back:hover{color:#000;background:var(--yellow);}
+.bal-bar{position:absolute;top:15px;right:18px;display:flex;align-items:center;gap:6px;background:rgba(255,214,0,0.05);border:1px solid rgba(255,214,0,0.18);padding:6px 13px;clip-path:polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%);}
+.bal-bar span{font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--yellow);font-weight:700;}
+
+/* Shop */
+/* Cooler cards */
+.cooler-card{border-color:rgba(0,180,255,0.15)!important;}
+.cooler-card:hover{border-color:rgba(0,180,255,0.4)!important;background:rgba(0,180,255,0.04)!important;}
+.cooler-card.owned-c{border-color:rgba(0,180,255,0.5)!important;}
+.act-buy.cooler-buy{background:rgba(0,180,255,0.18);color:#44ddff;border:1px solid rgba(0,180,255,0.38);}
+.act-buy.cooler-buy:hover{background:#00aaff;color:#000;}
+.act-buy.cooler-buy:disabled{background:rgba(0,180,255,0.05);color:rgba(0,180,255,0.22);cursor:not-allowed;}
+.act-cooler-on{background:rgba(0,180,255,0.1);color:#44ddff;border:1px solid rgba(0,180,255,0.4);cursor:default;}
+@keyframes fanSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+.fan-active{animation:fanSpin 0.5s linear infinite;transform-box:fill-box;transform-origin:center;}
+#cooler-indicator{margin-top:8px;display:none;font-family:'Orbitron',monospace;font-size:0.55rem;letter-spacing:0.12em;color:#44ddff;text-align:center;animation:coolPulse 1.5s ease-in-out infinite;}
+@keyframes coolPulse{0%,100%{opacity:0.5;}50%{opacity:1;}}
+
+.shop-grid{display:flex;flex-direction:column;gap:14px;width:100%;max-width:420px;}
+.shop-card{display:flex;align-items:center;gap:15px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,214,0,0.1);padding:15px 16px;clip-path:polygon(10px 0%,100% 0%,calc(100% - 10px) 100%,0% 100%);transition:border-color 0.2s,background 0.2s;position:relative;}
+.shop-card:hover{border-color:rgba(255,214,0,0.28);background:rgba(255,214,0,0.025);}
+.shop-card.equipped-c{border-color:rgba(255,214,0,0.7);background:rgba(255,214,0,0.055);}
+.shop-card.owned-c{border-color:rgba(255,214,0,0.32);}
+.card-img{width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.03);border-radius:50%;}
+.card-img svg{width:46px;height:58px;}
+.card-info{flex:1;}
+.card-name{font-family:'Orbitron',monospace;font-size:0.84rem;font-weight:700;color:#fff;letter-spacing:0.1em;margin-bottom:3px;}
+.card-desc{font-size:0.75rem;color:rgba(255,255,255,0.35);letter-spacing:0.05em;line-height:1.44;}
+.card-act{flex-shrink:0;font-family:'Orbitron',monospace;font-size:0.6rem;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;padding:9px 13px;cursor:pointer;clip-path:polygon(4px 0%,100% 0%,calc(100% - 4px) 100%,0% 100%);border:none;transition:all 0.18s;min-width:80px;text-align:center;}
+.act-buy{background:var(--yellow);color:#000;}
+.act-buy:hover{background:#fff;}
+.act-buy:disabled{background:rgba(255,214,0,0.15);color:rgba(255,214,0,0.35);cursor:not-allowed;}
+.act-equip{background:transparent;color:rgba(255,214,0,0.6);border:1px solid rgba(255,214,0,0.26);}
+.act-equip:hover{background:var(--yellow);color:#000;}
+.act-on{background:rgba(255,214,0,0.1);color:var(--yellow);border:1px solid rgba(255,214,0,0.4);cursor:default;}
+
+/* Quests */
+.quests-list{display:flex;flex-direction:column;gap:10px;width:100%;max-width:420px;}
+.quest-item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.055);padding:12px 15px;clip-path:polygon(7px 0%,100% 0%,calc(100% - 7px) 100%,0% 100%);transition:border-color 0.2s;}
+.quest-item.done{border-color:rgba(255,214,0,0.26);background:rgba(255,214,0,0.025);}
+.quest-item.done .qn{color:rgba(255,255,255,0.28);text-decoration:line-through;}
+.qi{font-size:1.35rem;flex-shrink:0;width:32px;text-align:center;}
+.q-info{flex:1;}
+.qn{font-size:0.85rem;font-weight:600;letter-spacing:0.055em;margin-bottom:3px;color:#fff;}
+.qd{font-size:0.7rem;color:rgba(255,255,255,0.28);letter-spacing:0.06em;margin-bottom:4px;}
+.qbar-bg{height:3px;background:rgba(255,255,255,0.06);border-radius:2px;}
+.qbar-fill{height:3px;background:var(--yellow);border-radius:2px;transition:width 0.4s ease;}
+.qr{flex-shrink:0;text-align:right;font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--yellow);font-weight:700;}
+
+/* Achievements overlay */
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;width:100%;max-width:420px;}
+.ach-card{display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06);padding:16px 12px;clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);text-align:center;transition:border-color 0.2s;}
+.ach-card.unlocked{border-color:rgba(255,214,0,0.4);background:rgba(255,214,0,0.04);}
+.ach-icon{font-size:2rem;filter:grayscale(1) brightness(0.4);transition:filter 0.4s;}
+.ach-card.unlocked .ach-icon{filter:none;}
+.ach-name{font-family:'Orbitron',monospace;font-size:0.6rem;letter-spacing:0.1em;color:rgba(255,255,255,0.3);}
+.ach-card.unlocked .ach-name{color:var(--yellow);}
+.ach-desc{font-size:0.65rem;color:rgba(255,255,255,0.2);line-height:1.3;}
+.ach-card.unlocked .ach-desc{color:rgba(255,255,255,0.45);}
+
+/* ═══════════════════════ ROOM ═══════════════════════ */
+#room{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:50px;opacity:0;pointer-events:none;transition:opacity 0.8s ease 0.4s;}
+#room.show{opacity:1;pointer-events:all;}
+#room-bg{position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 30%,rgba(0,0,0,0) 0%,#080604 60%,#000 100%);transition:background 0.6s ease;}
+#floor-r{position:absolute;bottom:0;left:0;right:0;height:130px;transition:background 0.6s ease;pointer-events:none;}
+
+/* HUD top bar */
+#hud{position:absolute;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;gap:0;background:rgba(0,0,0,0.75);border-bottom:1px solid rgba(255,214,0,0.1);padding:8px 16px;backdrop-filter:blur(6px);}
+.hud-item{display:flex;align-items:center;gap:6px;padding:0 14px;border-right:1px solid rgba(255,214,0,0.1);}
+.hud-item:last-child{border-right:none;margin-left:auto;}
+.hud-icon{font-size:0.9rem;}
+.hud-val{font-family:'Orbitron',monospace;font-size:0.8rem;color:var(--yellow);font-weight:700;}
+.hud-lbl{font-size:0.62rem;letter-spacing:0.14em;color:rgba(255,255,255,0.28);text-transform:uppercase;}
+
+/* XP bar in hud */
+#hud-xpbar{flex:1;max-width:120px;margin:0 10px;}
+#hud-xpbar .xb{height:3px;background:rgba(255,214,0,0.1);border-radius:2px;}
+#hud-xpbar .xbf{height:3px;background:linear-gradient(90deg,var(--yellow),#fff);border-radius:2px;transition:width 0.5s;}
+
+#back-btn{font-family:'Orbitron',monospace;font-size:0.58rem;letter-spacing:0.15em;color:rgba(255,214,0,0.45);background:transparent;border:none;padding:4px 8px;cursor:pointer;transition:all 0.2s;}
+#back-btn:hover{color:var(--yellow);}
+
+/* ── TEMPERATURE ── */
+#temp-hud{
+  position:absolute;right:14px;top:54px;z-index:50;
+  background:rgba(0,0,0,0.82);border:1px solid rgba(255,214,0,0.15);
+  padding:10px 14px;width:160px;
+  clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);
+  backdrop-filter:blur(6px);
+}
+.temp-label-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.temp-lbl{font-family:'Orbitron',monospace;font-size:0.58rem;letter-spacing:0.14em;color:rgba(255,255,255,0.35);text-transform:uppercase;}
+#temp-val{font-family:'Orbitron',monospace;font-size:0.82rem;font-weight:700;color:#44ff88;transition:color 0.3s;}
+#temp-val.warm{color:var(--yellow);}
+#temp-val.hot{color:#ff8800;}
+#temp-val.danger{color:#ff3300;animation:tempFlash 0.6s ease-in-out infinite;}
+@keyframes tempFlash{0%,100%{opacity:1;}50%{opacity:0.5;}}
+.temp-bar-bg{height:6px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden;}
+#temp-bar-fill{height:6px;border-radius:3px;background:#44ff88;transition:width 0.4s ease,background 0.4s;}
+#cool-btn{
+  margin-top:8px;width:100%;font-family:'Orbitron',monospace;font-size:0.58rem;
+  font-weight:700;letter-spacing:0.14em;text-transform:uppercase;
+  background:rgba(0,180,255,0.15);border:1px solid rgba(0,180,255,0.35);
+  color:rgba(0,200,255,0.8);padding:7px 0;cursor:pointer;
+  clip-path:polygon(5px 0%,100% 0%,calc(100% - 5px) 100%,0% 100%);
+  transition:all 0.2s;display:none;
+}
+#cool-btn:hover{background:rgba(0,180,255,0.35);color:#fff;}
+#cool-btn:active{transform:scale(0.95);}
+#overheat-msg{margin-top:6px;font-family:'Orbitron',monospace;font-size:0.55rem;letter-spacing:0.1em;color:#ff3300;text-align:center;display:none;animation:tempFlash 0.5s infinite;}
+
+/* Lamp */
+#lamp-wrap{position:absolute;top:0;left:50%;transform:translateX(-50%) translateY(-340px);display:flex;flex-direction:column;align-items:center;transition:transform 1.2s cubic-bezier(0.22,1,0.36,1) 0.6s;z-index:10;}
+#lamp-wrap.drop{transform:translateX(-50%) translateY(0);}
+.wire{width:3px;height:80px;background:linear-gradient(to bottom,#1a1a1a,#333);border-radius:2px;}
+.socket{width:44px;height:38px;background:linear-gradient(180deg,#2a2a2a 0%,#1a1a1a 60%,#111 100%);border-radius:6px 6px 10px 10px;border-top:3px solid #3a3a3a;box-shadow:0 4px 12px rgba(0,0,0,0.8);}
+#bulb-svg{width:160px;height:215px;margin-top:-6px;transition:filter 0.6s ease;}
+#glow-orb{position:absolute;width:260px;height:260px;border-radius:50%;opacity:0;top:80px;left:50%;transform:translateX(-50%);pointer-events:none;transition:opacity 0.6s ease;z-index:-1;}
+#glow-orb.on{animation:orbPulse 2.5s ease-in-out infinite;}
+@keyframes orbPulse{0%,100%{transform:translateX(-50%) scale(1);}50%{transform:translateX(-50%) scale(1.08);}}
+@keyframes flickerOn{0%{opacity:0}20%{opacity:1}28%{opacity:.15}40%{opacity:1}48%{opacity:.4}60%{opacity:1}}
+.flicker{animation:flickerOn 0.45s ease forwards;}
+@keyframes burnShake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 4px))}75%{transform:translateX(calc(-50% + 4px))}}
+#lamp-wrap.burning{animation:burnShake 0.08s linear infinite;}
+@keyframes rainbowHue{
+  0%  {filter:hue-rotate(0deg)   drop-shadow(0 0 35px rgba(255,80,80,0.85)) drop-shadow(0 0 80px rgba(255,80,80,0.4));}
+  16% {filter:hue-rotate(60deg)  drop-shadow(0 0 35px rgba(255,180,0,0.85)) drop-shadow(0 0 80px rgba(255,180,0,0.4));}
+  33% {filter:hue-rotate(120deg) drop-shadow(0 0 35px rgba(80,255,80,0.85)) drop-shadow(0 0 80px rgba(80,255,80,0.4));}
+  50% {filter:hue-rotate(180deg) drop-shadow(0 0 35px rgba(0,220,220,0.85)) drop-shadow(0 0 80px rgba(0,220,220,0.4));}
+  66% {filter:hue-rotate(240deg) drop-shadow(0 0 35px rgba(80,80,255,0.85)) drop-shadow(0 0 80px rgba(80,80,255,0.4));}
+  83% {filter:hue-rotate(300deg) drop-shadow(0 0 35px rgba(220,0,220,0.85)) drop-shadow(0 0 80px rgba(220,0,220,0.4));}
+  100%{filter:hue-rotate(360deg) drop-shadow(0 0 35px rgba(255,80,80,0.85)) drop-shadow(0 0 80px rgba(255,80,80,0.4));}
+}
+#bulb-svg.rainbow-on{animation:rainbowHue 3s linear infinite;}
+#eq-label{position:absolute;bottom:118px;left:50%;transform:translateX(-50%);font-family:'Orbitron',monospace;font-size:0.52rem;letter-spacing:0.18em;color:rgba(255,214,0,0.22);text-transform:uppercase;pointer-events:none;z-index:5;}
+
+/* Controls */
+#controls{position:relative;z-index:20;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;}
+.ctrl-btn{font-family:'Orbitron',monospace;font-size:0.68rem;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;background:transparent;border:1.5px solid rgba(255,214,0,0.2);color:rgba(255,214,0,0.58);padding:11px 20px;cursor:pointer;clip-path:polygon(6px 0%,100% 0%,calc(100% - 6px) 100%,0% 100%);transition:all 0.2s ease;position:relative;overflow:hidden;}
+.ctrl-btn::before{content:'';position:absolute;inset:0;background:var(--yellow);transform:scaleX(0);transform-origin:left;transition:transform 0.22s;z-index:-1;}
+.ctrl-btn:hover{color:#000;border-color:var(--yellow);}
+.ctrl-btn:hover::before{transform:scaleX(1);}
+.ctrl-btn:active{transform:scale(0.94);}
+.ctrl-btn.active-on{background:var(--yellow);color:#000;border-color:var(--yellow);box-shadow:0 0 22px rgba(255,214,0,0.32);}
+
+/* Settings */
+#settings-panel{position:absolute;bottom:112px;left:50%;transform:translateX(-50%) translateY(14px);background:rgba(3,3,3,0.98);border:1px solid rgba(255,214,0,0.14);padding:24px 32px;width:350px;clip-path:polygon(12px 0%,100% 0%,calc(100% - 12px) 100%,0% 100%);opacity:0;pointer-events:none;transition:opacity 0.26s ease,transform 0.26s ease;z-index:50;}
+#settings-panel.open{opacity:1;pointer-events:all;transform:translateX(-50%) translateY(0);}
+.st{font-family:'Orbitron',monospace;font-size:0.6rem;letter-spacing:0.3em;color:rgba(255,214,0,0.42);text-transform:uppercase;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid rgba(255,214,0,0.06);}
+.sr{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+.sl{display:flex;justify-content:space-between;align-items:center;font-size:0.84rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:rgba(255,255,255,0.55);}
+.sv{font-family:'Orbitron',monospace;font-size:0.78rem;color:var(--yellow);}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;background:rgba(255,214,0,0.1);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;background:var(--yellow);border-radius:50%;box-shadow:0 0 8px rgba(255,214,0,0.5);}
+.swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:3px;}
+.sw{width:100%;aspect-ratio:1;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:transform 0.15s,border-color 0.15s;position:relative;}
+.sw:hover{transform:scale(1.16);}
+.sw.active{border-color:#fff;transform:scale(1.2);box-shadow:0 0 11px rgba(255,255,255,0.38);}
+.sw.active::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8px;color:rgba(255,255,255,0.88);text-shadow:0 0 4px rgba(0,0,0,0.8);}
+.sdot{width:6px;height:6px;border-radius:50%;background:#222;transition:background 0.4s,box-shadow 0.4s;}
+.sdot.on{background:var(--yellow);box-shadow:0 0 7px rgba(255,214,0,0.7);animation:dotP 1.5s ease-in-out infinite;}
+@keyframes dotP{0%,100%{box-shadow:0 0 4px rgba(255,214,0,0.6);}50%{box-shadow:0 0 10px rgba(255,214,0,1);}}
+.stxt{font-size:0.76rem;letter-spacing:0.15em;color:rgba(255,255,255,0.32);text-transform:uppercase;}
+
+/* Level up splash */
+#levelup-splash{
+  position:fixed;inset:0;z-index:8000;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;transition:opacity 0.4s;
+}
+#levelup-splash.show{opacity:1;}
+#levelup-splash .lu-bg{position:absolute;inset:0;background:rgba(0,0,0,0.55);}
+#levelup-splash .lu-box{
+  position:relative;z-index:1;
+  background:rgba(5,5,5,0.97);border:2px solid var(--yellow);
+  padding:40px 60px;clip-path:polygon(20px 0%,100% 0%,calc(100% - 20px) 100%,0% 100%);
+  text-align:center;
+  box-shadow:0 0 80px rgba(255,214,0,0.4),0 0 160px rgba(255,214,0,0.15);
+  animation:luPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards;
+}
+@keyframes luPop{from{transform:scale(0.5);}to{transform:scale(1);}}
+.lu-txt1{font-family:'Orbitron',monospace;font-size:0.7rem;letter-spacing:0.4em;color:rgba(255,214,0,0.5);text-transform:uppercase;margin-bottom:8px;}
+.lu-txt2{font-family:'Orbitron',monospace;font-size:3rem;font-weight:900;color:var(--yellow);text-shadow:0 0 30px rgba(255,214,0,0.8);}
+.lu-txt3{font-family:'Orbitron',monospace;font-size:1.1rem;letter-spacing:0.15em;color:#fff;margin-top:6px;}
+@keyframes luStar{from{transform:translateY(0) rotate(0deg);opacity:1;}to{transform:translateY(-80px) rotate(720deg);opacity:0;}}
+.lu-star{position:absolute;font-size:1.4rem;animation:luStar 1s ease-out forwards;}
+
+/* Toast */
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(65px);background:rgba(6,6,6,0.97);border:1px solid rgba(255,214,0,0.35);padding:10px 24px;font-family:'Orbitron',monospace;font-size:0.65rem;letter-spacing:0.13em;color:var(--yellow);z-index:9998;clip-path:polygon(7px 0%,100% 0%,calc(100% - 7px) 100%,0% 100%);transition:transform 0.36s cubic-bezier(0.34,1.56,0.64,1),opacity 0.36s;opacity:0;}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ MENU ═══════════════ -->
+<div id="menu">
+  <!-- Room scene -->
+  <div id="menu-room">
+    <div class="wall"></div>
+    <div class="floor"></div>
+
+    <!-- Wall decorative lamp (top of shelf) -->
+    <svg id="wall-lamp-svg" viewBox="0 0 40 60" xmlns="http://www.w3.org/2000/svg">
+      <rect x="17" y="0" width="6" height="18" rx="2" fill="#555"/>
+      <polygon points="20,18 8,42 32,42" fill="#c8a030" opacity="0.85"/>
+      <ellipse cx="20" cy="43" rx="12" ry="3" fill="rgba(255,200,50,0.15)"/>
+      <rect x="16" y="42" width="8" height="4" rx="1" fill="#888"/>
+    </svg>
+
+    <!-- Shelf -->
+    <div id="shelf-wrap">
+      <div class="shelf-bracket"></div>
+      <div class="shelf-bracket shelf-bracket2"></div>
+      <div class="shelf-board"></div>
+      <div class="shelf-items">
+        <!-- Books -->
+        <div class="book" style="width:14px;height:52px;background:linear-gradient(180deg,#8B1a1a,#6B0e0e);"></div>
+        <div class="book" style="width:18px;height:44px;background:linear-gradient(180deg,#1a4a8B,#0e2e6B);"></div>
+        <div class="book" style="width:12px;height:58px;background:linear-gradient(180deg,#2a7a2a,#1a5a1a);"></div>
+        <div class="book" style="width:16px;height:46px;background:linear-gradient(180deg,#7a4a1a,#5a3010);"></div>
+        <div class="book" style="width:10px;height:40px;background:linear-gradient(180deg,#6a1a6a,#4a0e4a);"></div>
+        <!-- Small shelf lamp -->
+        <div class="shelf-lamp" style="margin-left:6px;">
+          <div id="shelf-lamp-glow"></div>
+          <svg id="shelf-lamp-svg" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg">
+            <rect x="14" y="32" width="4" height="10" rx="1" fill="#555"/>
+            <rect x="8" y="38" width="16" height="3" rx="1" fill="#444"/>
+            <polygon points="16,10 6,30 26,30" fill="#b8920a" opacity="0.9"/>
+            <ellipse cx="16" cy="31" rx="10" ry="2.5" fill="rgba(255,190,40,0.12)"/>
+            <rect x="13" y="30" width="6" height="3" rx="1" fill="#777"/>
+            <ellipse id="sl-bulb" cx="16" cy="11" rx="4" ry="4" fill="rgba(255,220,80,0.08)"/>
+          </svg>
+        </div>
+        <!-- More books -->
+        <div class="book" style="width:15px;height:50px;background:linear-gradient(180deg,#1a6a7a,#0e4a5a);margin-left:6px;"></div>
+        <div class="book" style="width:20px;height:38px;background:linear-gradient(180deg,#7a7a1a,#5a5a0e);"></div>
+        <div class="book" style="width:13px;height:55px;background:linear-gradient(180deg,#4a1a3a,#2a0e2a);"></div>
+        <div class="book" style="width:11px;height:42px;background:linear-gradient(180deg,#8a3a1a,#6a2a0e);"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="menu-dim"></div>
+
+  <!-- UI Panel -->
+  <div id="menu-ui">
+    <p class="menu-sub">Interactive Experience</p>
+    <h1 class="menu-title">Lamp Simulator</h1>
+    <div class="menu-deco"></div>
+
+    <div class="menu-stats">
+      <div class="stat-pill">
+        <span class="si">∆</span>
+        <span class="sv" id="menu-bal">0</span>
+        <span class="sl">Sian</span>
+      </div>
+      <div class="stat-pill">
+        <span class="si">⭐</span>
+        <span class="sv" id="menu-lv">1</span>
+        <span class="sl">Level</span>
+      </div>
+    </div>
+
+    <div class="xp-bar-wrap">
+      <div class="xp-bar-label">
+        <span>XP</span>
+        <span id="menu-xp-txt">0 / 100</span>
+      </div>
+      <div class="xp-bar-bg"><div class="xp-bar-fill" id="menu-xp-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="menu-btns">
+      <button class="btn-m p" onclick="startGame()">▶ &nbsp;Start</button>
+      <button class="btn-m s" onclick="openShop()">🛒 &nbsp;Shop</button>
+      <button class="btn-m s" onclick="openQuests()">📋 &nbsp;Quests</button>
+      <button class="btn-m s" onclick="openAch()">🏆 &nbsp;Achievements</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;align-items:center;gap:7px;">
+      <div class="promo-wrap">
+        <input class="promo-input" id="promo-inp" placeholder="Промокод..." maxlength="24" onkeydown="if(event.key==='Enter')redeemPromo()">
+        <button class="promo-btn" onclick="redeemPromo()">Применить</button>
+      </div>
+      <div class="promo-msg" id="promo-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ SHOP ═══════════════ -->
+<div class="overlay" id="shop-ov">
+  <button class="ov-back" onclick="closeOv('shop-ov')">← Back</button>
+  <div class="bal-bar"><span>∆</span><span id="shop-bal">0</span></div>
+  <div class="ov-title">Shop</div>
+  <div class="ov-sub">Upgrade your bulb</div>
+  <div class="shop-grid">
+    <div class="shop-card" id="card-default">
+      <div class="card-img"><svg viewBox="0 0 52 68" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="sg0" cx="42%" cy="35%" r="60%"><stop offset="0%" stop-color="#e8e8e0"/><stop offset="100%" stop-color="#aaa"/></radialGradient></defs><ellipse cx="26" cy="28" rx="22" ry="22" fill="url(#sg0)"/><path d="M14 50 Q13 40 4 28 A22 22 0 0 1 48 28 Q39 40 38 50Z" fill="url(#sg0)"/><rect x="16" y="50" width="20" height="4" rx="1" fill="#ccc"/><rect x="17" y="54" width="18" height="4" rx="1" fill="#bbb"/><rect x="18" y="58" width="16" height="5" rx="2" fill="#999"/></svg></div>
+      <div class="card-info"><div class="card-name">Classic</div><div class="card-desc">Стандартная лампочка. Доступна сразу.</div></div>
+      <button class="card-act act-on" id="act-default">✓ Equipped</button>
+    </div>
+    <div class="shop-card" id="card-sian">
+      <div class="card-img"><svg viewBox="0 0 52 70" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="sg1" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#fff8e0" stop-opacity="0.92"/><stop offset="60%" stop-color="#f0d080" stop-opacity="0.72"/><stop offset="100%" stop-color="#c8a040" stop-opacity="0.6"/></radialGradient></defs><ellipse cx="26" cy="27" rx="23" ry="23" fill="url(#sg1)" stroke="#c8a040" stroke-width="0.8"/><g stroke="#FFD060" stroke-width="1.2" fill="none" opacity="0.88"><path d="M13 29 Q16 23 19 29 Q22 35 25 29 Q28 23 31 29 Q34 35 37 29 Q40 23 43 29"/><line x1="13" y1="29" x2="13" y2="38"/><line x1="43" y1="29" x2="43" y2="38"/><line x1="28" y1="29" x2="28" y2="38"/></g><rect x="18" y="50" width="16" height="4" rx="1" fill="#c0a045"/><rect x="19" y="54" width="14" height="4" rx="1" fill="#a08535"/><rect x="20" y="58" width="12" height="5" rx="2" fill="#888"/></svg></div>
+      <div class="card-info"><div class="card-name">Sian</div><div class="card-desc">Ретро-глоб с видимой спиралью. Тёплый уютный свет.</div></div>
+      <button class="card-act act-buy" id="act-sian" onclick="buyBulb('sian',50,this)">50 ∆</button>
+    </div>
+    <div class="shop-card" id="card-lightsian">
+      <div class="card-img"><svg viewBox="0 0 52 72" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="sg2" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="#fff8d0" stop-opacity="0.95"/><stop offset="50%" stop-color="#f5c840" stop-opacity="0.75"/><stop offset="100%" stop-color="#c88020" stop-opacity="0.65"/></radialGradient></defs><ellipse cx="26" cy="25" rx="20" ry="20" fill="url(#sg2)" stroke="#c88020" stroke-width="0.8"/><path d="M16 45 Q14 37 6 25 A20 20 0 0 1 46 25 Q38 37 36 45Z" fill="url(#sg2)" stroke="#c88020" stroke-width="0.8"/><g stroke="#FFB000" stroke-width="1.1" fill="none" opacity="0.92"><ellipse cx="26" cy="25" rx="9" ry="12"/><line x1="26" y1="13" x2="26" y2="37"/><path d="M17 19 Q22 13 26 13 Q30 13 35 19"/><path d="M17 31 Q22 37 26 37 Q30 37 35 31"/></g><rect x="16" y="45" width="20" height="4" rx="1" fill="#d4a030"/><rect x="17" y="49" width="18" height="4" rx="1" fill="#c09020"/><rect x="18" y="53" width="16" height="5" rx="2" fill="#a07010"/><rect x="19" y="58" width="14" height="4" rx="2" fill="#888"/></svg></div>
+      <div class="card-info"><div class="card-name">Lightsian</div><div class="card-desc">Эдисон с клеточным анкером. Золотая классика.</div></div>
+      <button class="card-act act-buy" id="act-lightsian" onclick="buyBulb('lightsian',100,this)">100 ∆</button>
+    </div>
+    <div class="shop-card" id="card-rainbowsian">
+      <div class="card-img"><svg viewBox="0 0 52 70" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="sg3" cx="40%" cy="30%" r="65%"><stop offset="0%" stop-color="#ff8888"/><stop offset="25%" stop-color="#ffdd44"/><stop offset="50%" stop-color="#44ff99"/><stop offset="75%" stop-color="#44aaff"/><stop offset="100%" stop-color="#cc44ff"/></radialGradient></defs><ellipse cx="26" cy="26" rx="22" ry="22" fill="url(#sg3)" opacity="0.9"/><path d="M16 48 Q14 40 4 26 A22 22 0 0 1 48 26 Q38 40 36 48Z" fill="url(#sg3)" opacity="0.75"/><rect x="14" y="48" width="24" height="6" rx="2" fill="#ddd"/><text x="26" y="54" text-anchor="middle" font-size="5" fill="#999" font-family="sans-serif" font-weight="bold">Я</text><rect x="15" y="54" width="22" height="4" rx="1" fill="#ccc"/><rect x="17" y="58" width="18" height="6" rx="2" fill="#888"/></svg></div>
+      <div class="card-info"><div class="card-name">Rainbowsian</div><div class="card-desc">Смарт-лампа. Автоматически циклирует все цвета.</div></div>
+      <button class="card-act act-buy" id="act-rainbowsian" onclick="buyBulb('rainbowsian',500,this)">500 ∆</button>
+    </div>
+
+    <!-- DIVIDER -->
+    <div style="display:flex;align-items:center;gap:12px;margin:6px 0;">
+      <div style="flex:1;height:1px;background:rgba(0,180,255,0.15);"></div>
+      <span style="font-family:'Orbitron',monospace;font-size:0.58rem;letter-spacing:0.3em;color:rgba(0,200,255,0.4);text-transform:uppercase;">Upgrades</span>
+      <div style="flex:1;height:1px;background:rgba(0,180,255,0.15);"></div>
+    </div>
+
+    <!-- Cooler Mk1 -->
+    <div class="shop-card cooler-card" id="card-cooler1">
+      <div class="card-img">
+        <svg viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
+          <!-- Fan body -->
+          <circle cx="26" cy="26" r="22" fill="#1a2a3a" stroke="#2a4a6a" stroke-width="1.5"/>
+          <circle cx="26" cy="26" r="6" fill="#2a4a6a"/>
+          <circle cx="26" cy="26" r="3" fill="#44aaff"/>
+          <!-- Fan blades -->
+          <g id="fan-blades" fill="#44aaff" opacity="0.85">
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(0 26 26)"/>
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(60 26 26)"/>
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(120 26 26)"/>
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(180 26 26)"/>
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(240 26 26)"/>
+            <ellipse cx="26" cy="14" rx="4" ry="7" transform="rotate(300 26 26)"/>
+          </g>
+          <!-- Grill rings -->
+          <circle cx="26" cy="26" r="18" fill="none" stroke="#2a4a6a" stroke-width="1" opacity="0.6"/>
+          <circle cx="26" cy="26" r="22" fill="none" stroke="#3a6a9a" stroke-width="1.5"/>
+        </svg>
+      </div>
+      <div class="card-info">
+        <div class="card-name" style="color:#44ddff;">Cooler Mk1</div>
+        <div class="card-desc">Снижает нагрев на <b style="color:#44ddff;">35%</b> и ускоряет охлаждение. Кнопка ❄️ даёт <b style="color:#44ddff;">−35°C</b>.</div>
+      </div>
+      <button class="card-act act-buy cooler-buy" id="act-cooler1" onclick="buyCooler(1)">80 ∆</button>
+    </div>
+
+    <!-- Cooler Mk2 -->
+    <div class="shop-card cooler-card" id="card-cooler2">
+      <div class="card-img">
+        <svg viewBox="0 0 52 52" xmlns="http://www.w3.org/2000/svg">
+          <!-- Fan body double ring -->
+          <circle cx="26" cy="26" r="22" fill="#0d1a2a" stroke="#00aaff" stroke-width="2"/>
+          <circle cx="26" cy="26" r="16" fill="none" stroke="#0066cc" stroke-width="1" opacity="0.5"/>
+          <circle cx="26" cy="26" r="6" fill="#0066cc"/>
+          <circle cx="26" cy="26" r="3" fill="#00eeff"/>
+          <!-- Fan blades – 8 blades for MK2 -->
+          <g fill="#00ccff" opacity="0.9">
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(0 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(45 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(90 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(135 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(180 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(225 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(270 26 26)"/>
+            <ellipse cx="26" cy="13" rx="3.5" ry="7" transform="rotate(315 26 26)"/>
+          </g>
+          <!-- Glow -->
+          <circle cx="26" cy="26" r="21" fill="none" stroke="#00aaff" stroke-width="1.5" opacity="0.4"/>
+        </svg>
+      </div>
+      <div class="card-info">
+        <div class="card-name" style="color:#00eeff;">Cooler Mk2</div>
+        <div class="card-desc">Снижает нагрев на <b style="color:#00eeff;">65%</b>. Авто-охлаждение пока лампа горит. Кнопка ❄️ даёт <b style="color:#00eeff;">−60°C</b>.</div>
+      </div>
+      <button class="card-act act-buy cooler-buy" id="act-cooler2" onclick="buyCooler(2)">200 ∆</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ QUESTS ═══════════════ -->
+<div class="overlay" id="quests-ov">
+  <button class="ov-back" onclick="closeOv('quests-ov')">← Back</button>
+  <div class="bal-bar"><span>∆</span><span id="q-bal">0</span></div>
+  <div class="ov-title">Quests</div>
+  <div class="ov-sub">Зарабатывай ∆ и XP</div>
+  <div class="quests-list" id="q-list"></div>
+</div>
+
+<!-- ═══════════════ ACHIEVEMENTS ═══════════════ -->
+<div class="overlay" id="ach-ov">
+  <button class="ov-back" onclick="closeOv('ach-ov')">← Back</button>
+  <div class="ov-title">Achievements</div>
+  <div class="ov-sub">Разблокируй достижения</div>
+  <div class="ach-grid" id="ach-grid"></div>
+</div>
+
+<!-- ═══════════════ ROOM ═══════════════ -->
+<div id="room">
+  <div id="room-bg"></div>
+  <div id="floor-r"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <button id="back-btn" onclick="backToMenu()">← Menu</button>
+    <div class="hud-item">
+      <span class="hud-icon">∆</span>
+      <span class="hud-val" id="hud-bal">0</span>
+    </div>
+    <div class="hud-item" style="flex-direction:column;gap:2px;align-items:flex-start;padding:2px 14px;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span class="hud-icon">⭐</span>
+        <span class="hud-val">Lv.<span id="hud-lv">1</span></span>
+        <span class="hud-lbl" id="hud-xp-txt">0/100 XP</span>
+      </div>
+      <div id="hud-xpbar"><div class="xb"><div class="xbf" id="hud-xp-bar" style="width:0%"></div></div></div>
+    </div>
+    <div class="hud-item" style="margin-left:auto;">
+      <span class="hud-icon">🌡️</span>
+      <span class="hud-val" id="hud-temp">20°C</span>
+    </div>
+  </div>
+
+  <!-- Temperature panel -->
+  <div id="temp-hud">
+    <div class="temp-label-row">
+      <span class="temp-lbl">🌡️ Температура</span>
+      <span id="temp-val">20°C</span>
+    </div>
+    <div class="temp-bar-bg"><div id="temp-bar-fill" style="width:0%"></div></div>
+    <button id="cool-btn" onclick="coolLamp()">❄️ Охладить</button>
+    <div id="overheat-msg">⚠ ПЕРЕГРЕВ!</div>
+    <div id="cooler-indicator">❄️ Cooler активен</div>
+  </div>
+
+  <div id="eq-label">Classic</div>
+
+  <div id="lamp-wrap">
+    <div class="wire"></div>
+    <div class="socket"></div>
+    <div id="glow-orb"></div>
+    <svg id="bulb-svg" viewBox="0 0 160 215" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="bGOff" cx="42%" cy="35%" r="60%"><stop offset="0%" stop-color="#e8e8e0"/><stop offset="60%" stop-color="#c8c8c0"/><stop offset="100%" stop-color="#aaaaaa"/></radialGradient>
+        <radialGradient id="bGOn" cx="50%" cy="45%" r="60%"><stop id="g0" offset="0%" stop-color="#fffce8"/><stop id="g1" offset="35%" stop-color="#FFE066"/><stop id="g2" offset="75%" stop-color="#FFB300"/><stop id="g3" offset="100%" stop-color="#FF8C00"/></radialGradient>
+        <radialGradient id="hlGrad" cx="35%" cy="28%" r="40%"><stop offset="0%" stop-color="rgba(255,255,255,0.55)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></radialGradient>
+        <linearGradient id="fGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFD600"/><stop offset="50%" stop-color="#fff"/><stop offset="100%" stop-color="#FFD600"/></linearGradient>
+      </defs>
+      <g id="bshape">
+        <rect x="58" y="164" width="44" height="8"  rx="2" fill="#ccc"/>
+        <rect x="62" y="172" width="36" height="6"  rx="1" fill="#bbb"/>
+        <rect x="65" y="178" width="30" height="6"  rx="1" fill="#aaa"/>
+        <rect x="62" y="184" width="36" height="10" rx="2" fill="#999"/>
+        <ellipse id="bb"  cx="80" cy="112" rx="58" ry="58" fill="url(#bGOff)"/>
+        <path    id="bu"  d="M58 164 Q55 142 22 112 A58 58 0 0 1 138 112 Q105 142 102 164Z" fill="url(#bGOff)"/>
+        <ellipse id="ig"  cx="80" cy="112" rx="40" ry="40" fill="rgba(255,230,80,0)" style="transition:fill 0.5s;"/>
+        <g id="fil" opacity="0.3" style="transition:opacity 0.5s;"><line x1="80" y1="148" x2="80" y2="96" stroke="url(#fGrad)" stroke-width="1.5" stroke-linecap="round"/><polyline points="80,96 65,82 80,74 95,82 80,96" fill="none" stroke="url(#fGrad)" stroke-width="1.5" stroke-linejoin="round"/></g>
+        <ellipse cx="80" cy="112" rx="58" ry="58" fill="url(#hlGrad)" opacity="0.65"/>
+        <rect id="ng" x="64" y="157" width="32" height="10" rx="3" fill="url(#bGOff)" opacity="0.55"/>
+      </g>
+    </svg>
+  </div>
+
+  <div id="controls">
+    <button class="ctrl-btn" id="tog-btn"  onclick="toggleLamp()">⏻ &nbsp;Switch</button>
+    <button class="ctrl-btn" id="set-btn"  onclick="toggleSettings()">⚙ &nbsp;Settings</button>
+  </div>
+
+  <div id="settings-panel">
+    <div class="st">⚙ &nbsp;Lamp Settings</div>
+    <div class="sr">
+      <div class="sl"><span>Brightness</span><span class="sv" id="br-val">100%</span></div>
+      <input type="range" id="br-sl" min="5" max="100" value="100" oninput="updateBr(this.value)">
+    </div>
+    <div class="sr">
+      <div class="sl"><span>Color</span><span class="sv" id="col-name">Warm White</span></div>
+      <div class="swatches">
+        <div class="sw active" data-c="warm"   style="background:radial-gradient(circle,#fff5cc,#FFD600,#FF8C00)"  onclick="setColor('warm')"></div>
+        <div class="sw"        data-c="white"  style="background:radial-gradient(circle,#ffffff,#e0eeff,#99bbff)"  onclick="setColor('white')"></div>
+        <div class="sw"        data-c="red"    style="background:radial-gradient(circle,#ffcccc,#ff3333,#aa0000)"  onclick="setColor('red')"></div>
+        <div class="sw"        data-c="green"  style="background:radial-gradient(circle,#ccffcc,#33ff66,#00aa33)"  onclick="setColor('green')"></div>
+        <div class="sw"        data-c="blue"   style="background:radial-gradient(circle,#cce0ff,#3399ff,#0044cc)"  onclick="setColor('blue')"></div>
+        <div class="sw"        data-c="purple" style="background:radial-gradient(circle,#f0ccff,#cc44ff,#7700cc)"  onclick="setColor('purple')"></div>
+        <div class="sw"        data-c="cyan"   style="background:radial-gradient(circle,#ccffff,#00ddff,#0088aa)"  onclick="setColor('cyan')"></div>
+        <div class="sw"        data-c="pink"   style="background:radial-gradient(circle,#ffccee,#ff44aa,#cc0066)"  onclick="setColor('pink')"></div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;padding-top:12px;border-top:1px solid rgba(255,214,0,0.06);">
+      <div class="sdot" id="sdot"></div>
+      <span class="stxt" id="stxt">Lamp is OFF</span>
+    </div>
+  </div>
+</div>
+
+<!-- Level Up Splash -->
+<div id="levelup-splash">
+  <div class="lu-bg"></div>
+  <div class="lu-box">
+    <div class="lu-txt1">Level Up!</div>
+    <div class="lu-txt2" id="lu-num">2</div>
+    <div class="lu-txt3" id="lu-reward"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════
+   DATA
+══════════════════════════════════════════ */
+let lampOn=false, settingsOpen=false, brightness=100, curColor='warm', equipped='default';
+let audioCtx=null;
+
+// Safe localStorage helpers
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v!==null?v:d;}catch(e){return d;}}
+function lsGetJ(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+
+// Persistent state
+let sian        = +lsGet('ls_sian','0')||0;
+let owned       = lsGetJ('ls_owned',['default']);
+equipped        = lsGet('ls_eq','default');
+let qStats      = lsGetJ('ls_qs',{});
+let qDone       = lsGetJ('ls_qd',[]);
+let totalEarned = +lsGet('ls_te','0')||0;
+let colorsTried = new Set(lsGetJ('ls_ct',['warm']));
+let usedPromos  = lsGetJ('ls_promos',[]);
+let achDone     = lsGetJ('ls_ach',[]);
+
+// XP / Level
+let xp    = +lsGet('ls_xp','0')||0;
+let level = +lsGet('ls_lv','1')||1;
+
+// Temperature
+let tempC       = 20;
+let overheat    = false; // forced cooldown after burnout
+let tempInterval= null;
+
+/* XP per level: level N requires 100*N XP to advance */
+function xpForLevel(lv){ return lv * 100; }
+function totalXpForLevel(lv){ let t=0; for(let i=1;i<lv;i++) t+=xpForLevel(i); return t; }
+
+function addXP(amount){
+  xp += amount;
+  let advanced = false;
+  while(xp >= totalXpForLevel(level+1)){
+    level++;
+    advanced = true;
+    showLevelUp(level);
+    sian += level * 5; // bonus ∆ per level
+    totalEarned += level * 5;
+    toast(`⭐ Уровень ${level}! Бонус: +${level*5} ∆`);
+  }
+  if(advanced) checkAch();
+  save(); updBals();
+}
+
+/* COLORS */
+const COLORS={
+  warm:  {name:'Warm White',c1:'#fffce8',c2:'#FFE066',c3:'#FFB300',c4:'#FF8C00',glow:'255,220,80',inner:'255,230,80',r1:'255,200,50',r2:'255,140,0',fl:'255,160,0'},
+  white: {name:'Cool White',c1:'#ffffff',c2:'#ddeeff',c3:'#aaccff',c4:'#7799ee',glow:'200,220,255',inner:'210,230,255',r1:'180,200,255',r2:'100,130,220',fl:'150,180,255'},
+  red:   {name:'Red',       c1:'#ffeeee',c2:'#ff6666',c3:'#ff1111',c4:'#aa0000',glow:'255,80,80',inner:'255,80,80',r1:'255,60,60',r2:'180,0,0',fl:'220,50,50'},
+  green: {name:'Green',     c1:'#eeffee',c2:'#66ff88',c3:'#11dd44',c4:'#007722',glow:'60,255,100',inner:'60,255,100',r1:'40,220,80',r2:'0,140,40',fl:'30,200,70'},
+  blue:  {name:'Blue',      c1:'#eeeeff',c2:'#6699ff',c3:'#1144ff',c4:'#002299',glow:'80,120,255',inner:'80,120,255',r1:'60,100,255',r2:'0,40,200',fl:'50,90,240'},
+  purple:{name:'Purple',    c1:'#f5eeff',c2:'#cc66ff',c3:'#9911ee',c4:'#550099',glow:'180,80,255',inner:'180,80,255',r1:'160,60,240',r2:'90,0,180',fl:'150,50,220'},
+  cyan:  {name:'Cyan',      c1:'#eeffff',c2:'#44eeff',c3:'#00bbdd',c4:'#006688',glow:'0,220,255',inner:'0,220,255',r1:'0,200,240',r2:'0,120,160',fl:'0,190,230'},
+  pink:  {name:'Pink',      c1:'#ffeef8',c2:'#ff77cc',c3:'#ff1199',c4:'#aa0055',glow:'255,80,180',inner:'255,80,180',r1:'255,60,160',r2:'200,0,100',fl:'240,50,150'},
+};
+
+/* QUESTS */
+const QDEFS=[
+  {id:'q1',icon:'💡',name:'Первый свет',     desc:'Включи лампочку впервые',           goal:1,  reward:10, xp:20,  stat:'sw'},
+  {id:'q2',icon:'🔄',name:'Переключатель',   desc:'Включи/выключи лампу 10 раз',       goal:10, reward:30, xp:40,  stat:'sw'},
+  {id:'q3',icon:'⚡',name:'Маньяк',          desc:'Включи/выключи лампу 50 раз',       goal:50, reward:80, xp:100, stat:'sw'},
+  {id:'q4',icon:'🎨',name:'Радуга',          desc:'Попробуй все 8 цветов',             goal:8,  reward:50, xp:80,  stat:'ct'},
+  {id:'q5',icon:'⏱', name:'Час совы',        desc:'Держи лампу включённой 30 сек',     goal:30, reward:20, xp:30,  stat:'on'},
+  {id:'q6',icon:'🌙',name:'Ночная лампа',    desc:'Держи лампу включённой 5 минут',    goal:300,reward:100,xp:150, stat:'on'},
+  {id:'q7',icon:'🌡️',name:'Огонь',          desc:'Доведи лампу до перегрева',          goal:1,  reward:30, xp:50,  stat:'burns'},
+  {id:'q8',icon:'❄️',name:'Охлади себя',    desc:'Охлади лампочку 5 раз',             goal:5,  reward:40, xp:60,  stat:'cools'},
+  {id:'q9',icon:'🛒',name:'Первая покупка',  desc:'Купи лампочку Sian',               goal:1,  reward:40, xp:60,  stat:'buy'},
+  {id:'q10',icon:'✨',name:'Коллекционер',   desc:'Купи Sian и Lightsian',            goal:2,  reward:80, xp:120, stat:'buy'},
+  {id:'q11',icon:'💰',name:'Богач',          desc:'Накопи всего 200 ∆',               goal:200,reward:50, xp:80,  stat:'te'},
+  {id:'q12',icon:'⭐',name:'Новичок',        desc:'Достигни 5 уровня',                goal:5,  reward:100,xp:0,   stat:'lv'},
+];
+
+/* ACHIEVEMENTS */
+const ACHDEFS=[
+  {id:'a1', icon:'🔆',name:'Первое включение', desc:'Включи лампу',              cond:()=>getSt('sw')>=1},
+  {id:'a2', icon:'🌈',name:'Все цвета',        desc:'Попробуй 8 цветов',         cond:()=>colorsTried.size>=8},
+  {id:'a3', icon:'🔥',name:'Перегрев',         desc:'Сожги лампочку',            cond:()=>getSt('burns')>=1},
+  {id:'a4', icon:'❄️',name:'Охладитель',       desc:'Охлади лампу 5 раз',        cond:()=>getSt('cools')>=5},
+  {id:'a5', icon:'🛍️',name:'Первая покупка',  desc:'Купи что-нибудь в магазине', cond:()=>owned.length>1},
+  {id:'a6', icon:'🌟',name:'Rainbowsian',      desc:'Купи Rainbowsian',           cond:()=>owned.includes('rainbowsian')},
+  {id:'a7', icon:'⭐',name:'Уровень 5',        desc:'Достигни уровня 5',         cond:()=>level>=5},
+  {id:'a8', icon:'💎',name:'Уровень 10',       desc:'Достигни уровня 10',        cond:()=>level>=10},
+  {id:'a9', icon:'💡',name:'50 переключений',  desc:'Переключи 50 раз',          cond:()=>getSt('sw')>=50},
+  {id:'a10',icon:'💰',name:'500 ∆',            desc:'Накопи 500 ∆ всего',        cond:()=>totalEarned>=500},
+  {id:'a11',icon:'🎟️',name:'Промокод',        desc:'Активируй промокод',        cond:()=>usedPromos.length>0},
+  {id:'a12',icon:'🌙',name:'5 минут',          desc:'Держи лампу 5 минут',       cond:()=>getSt('on')>=300},
+];
+
+/* PROMOS */
+const PROMOS={'LIGHTLAMP':{reward:250,xp:100,label:'+250 ∆ и +100 XP!'}};
+
+/* ── SAVE ── */
+function save(){
+  try{
+    localStorage.setItem('ls_sian',sian);
+    localStorage.setItem('ls_owned',JSON.stringify(owned));
+    localStorage.setItem('ls_eq',equipped);
+    localStorage.setItem('ls_qs',JSON.stringify(qStats));
+    localStorage.setItem('ls_qd',JSON.stringify(qDone));
+    localStorage.setItem('ls_te',totalEarned);
+    localStorage.setItem('ls_ct',JSON.stringify([...colorsTried]));
+    localStorage.setItem('ls_promos',JSON.stringify(usedPromos));
+    localStorage.setItem('ls_ach',JSON.stringify(achDone));
+    localStorage.setItem('ls_xp',xp);
+    localStorage.setItem('ls_lv',level);
+    localStorage.setItem('ls_cooler',coolerLevel);
+  }catch(e){}
+}
+
+function getSt(k){ return k==='te'?totalEarned:k==='lv'?level:k==='ct'?colorsTried.size:qStats[k]||0; }
+function incSt(k,v=1){ if(k!=='te'&&k!=='lv'&&k!=='ct') qStats[k]=(qStats[k]||0)+v; checkQ(); checkAch(); save(); }
+
+function updBals(){
+  ['menu-bal','shop-bal','q-bal','hud-bal'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=sian;});
+  updXPUI();
+}
+function updXPUI(){
+  const cur=totalXpForLevel(level), need=xpForLevel(level);
+  const prog=xp-cur, pct=Math.min(100,Math.round(prog/need*100));
+  const txt=`${prog} / ${need} XP`;
+  ['menu-xp-txt','hud-xp-txt'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=txt;});
+  ['menu-xp-bar','hud-xp-bar'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.width=pct+'%';});
+  ['menu-lv','hud-lv'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=level;});
+}
+
+/* ── AUDIO ── */
+function getAC(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playClick(on){
+  try{const ctx=getAC(),now=ctx.currentTime;
+    if(on){
+      const b=ctx.createBuffer(1,ctx.sampleRate*0.08,ctx.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<d.length;i++){const t=i/ctx.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-t*80)*0.8+Math.sin(6.28*120*t)*Math.exp(-t*60)*0.5;}
+      const s=ctx.createBufferSource();s.buffer=b;const g=ctx.createGain();g.gain.value=0.7;s.connect(g);g.connect(ctx.destination);s.start(now);
+      const o=ctx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(60,now+0.04);o.frequency.exponentialRampToValueAtTime(200,now+0.12);
+      const go=ctx.createGain();go.gain.setValueAtTime(0.14,now+0.04);go.gain.exponentialRampToValueAtTime(0.001,now+0.18);
+      o.connect(go);go.connect(ctx.destination);o.start(now+0.04);o.stop(now+0.18);
+    }else{
+      const b=ctx.createBuffer(1,ctx.sampleRate*0.06,ctx.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<d.length;i++){const t=i/ctx.sampleRate;d[i]=(Math.random()*2-1)*Math.exp(-t*120)*0.9+Math.sin(6.28*90*t)*Math.exp(-t*90)*0.4;}
+      const s=ctx.createBufferSource();s.buffer=b;const g=ctx.createGain();g.gain.value=0.65;s.connect(g);g.connect(ctx.destination);s.start(now);
+    }
+  }catch(e){}
+}
+function playCoin(){
+  try{const ctx=getAC(),now=ctx.currentTime;
+    const o=ctx.createOscillator();o.type='sine';o.frequency.setValueAtTime(880,now);o.frequency.setValueAtTime(1320,now+0.08);
+    const g=ctx.createGain();g.gain.setValueAtTime(0.28,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.3);
+    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+0.3);
+  }catch(e){}
+}
+function playBuzz(){
+  try{const ctx=getAC(),now=ctx.currentTime;
+    const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=80;
+    const g=ctx.createGain();g.gain.setValueAtTime(0.3,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.5);
+    o.connect(g);g.connect(ctx.destination);o.start(now);o.stop(now+0.5);
+  }catch(e){}
+}
+
+/* ── TOAST ── */
+let tTimer=null;
+function toast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  if(tTimer)clearTimeout(tTimer);tTimer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+/* ── LEVEL UP SPLASH ── */
+let luTimer=null;
+function showLevelUp(lv){
+  const s=document.getElementById('levelup-splash');
+  document.getElementById('lu-num').textContent=lv;
+  document.getElementById('lu-reward').textContent=`+${lv*5} ∆ Sian`;
+  s.classList.add('show');
+  // Spawn stars
+  const box=s.querySelector('.lu-box');
+  for(let i=0;i<8;i++){
+    const star=document.createElement('div');star.className='lu-star';
+    star.textContent='⭐';
+    star.style.left=Math.random()*260-30+'px';
+    star.style.bottom='20px';
+    star.style.animationDelay=Math.random()*0.4+'s';
+    box.appendChild(star);
+    setTimeout(()=>star.remove(),1200);
+  }
+  if(luTimer)clearTimeout(luTimer);
+  luTimer=setTimeout(()=>s.classList.remove('show'),2400);
+}
+
+/* ── QUESTS ── */
+function checkQ(){
+  let any=false;
+  QDEFS.forEach(q=>{
+    if(qDone.includes(q.id))return;
+    const val=getSt(q.stat);
+    if(val>=q.goal){
+      qDone.push(q.id);sian+=q.reward;totalEarned+=q.reward;
+      playCoin();toast(`✓ «${q.name}» — +${q.reward} ∆, +${q.xp} XP`);
+      addXP(q.xp);any=true;
+    }
+  });
+  if(any){renderQ();updBals();save();}
+}
+function renderQ(){
+  const list=document.getElementById('q-list');if(!list)return;
+  list.innerHTML='';
+  QDEFS.forEach(q=>{
+    const done=qDone.includes(q.id);
+    const val=Math.min(getSt(q.stat),q.goal);
+    const pct=Math.min(100,Math.round(val/q.goal*100));
+    const d=document.createElement('div');d.className='quest-item'+(done?' done':'');
+    d.innerHTML=`<div class="qi">${q.icon}</div>
+      <div class="q-info">
+        <div class="qn">${q.name}</div>
+        <div class="qd">${q.desc} — <b style="color:rgba(255,214,0,0.5)">${val}/${q.goal}</b></div>
+        <div class="qbar-bg"><div class="qbar-fill" style="width:${pct}%"></div></div>
+      </div>
+      <div class="qr" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">${done?'<span style="font-size:1rem;color:rgba(255,214,0,0.65)">✓</span>':`<span>+${q.reward}∆</span><span style="font-size:0.65rem;color:rgba(255,255,255,0.35)">+${q.xp}XP</span>`}</div>`;
+    list.appendChild(d);
+  });
+}
+
+/* ── ACHIEVEMENTS ── */
+function checkAch(){
+  ACHDEFS.forEach(a=>{
+    if(!achDone.includes(a.id)&&a.cond()){
+      achDone.push(a.id);
+      playCoin();toast(`🏆 Достижение: «${a.name}»!`);
+      addXP(30);save();
+    }
+  });
+  renderAch();
+}
+function renderAch(){
+  const g=document.getElementById('ach-grid');if(!g)return;
+  g.innerHTML='';
+  ACHDEFS.forEach(a=>{
+    const unlocked=achDone.includes(a.id);
+    const d=document.createElement('div');d.className='ach-card'+(unlocked?' unlocked':'');
+    d.innerHTML=`<div class="ach-icon">${a.icon}</div><div class="ach-name">${a.name}</div><div class="ach-desc">${a.desc}</div>`;
+    g.appendChild(d);
+  });
+}
+
+function buyCooler(mk){
+  const price = mk===1 ? 80 : 200;
+  if(coolerLevel>=mk){toast('Кулер уже установлен!');return;}
+  if(mk===2&&coolerLevel<1){toast('Сначала купи Cooler Mk1!');return;}
+  if(sian<price){toast('Недостаточно ∆ Sian!');return;}
+  sian-=price; coolerLevel=mk;
+  lsSet('ls_cooler', coolerLevel);
+  addXP(30); playCoin();
+  toast(`❄️ Cooler Mk${mk} установлен! Нагрев снижен!`);
+  updBals(); refreshShop(); save(); checkAch();
+}
+
+/* ── SHOP ── */
+function refreshShop(){
+  const prices={sian:50,lightsian:100,rainbowsian:500};
+  ['default','sian','lightsian','rainbowsian'].forEach(id=>{
+    const btn=document.getElementById('act-'+id);
+    const card=document.getElementById('card-'+id);
+    if(!btn||!card)return;
+    card.classList.toggle('equipped-c',equipped===id);
+    card.classList.toggle('owned-c',owned.includes(id)&&equipped!==id);
+    if(id==='default'){
+      if(equipped===id){btn.className='card-act act-on';btn.textContent='✓ Equipped';}
+      else{btn.className='card-act act-equip';btn.textContent='Equip';btn.onclick=()=>equipB(id);}
+    }else{
+      if(owned.includes(id)){
+        if(equipped===id){btn.className='card-act act-on';btn.textContent='✓ Equipped';}
+        else{btn.className='card-act act-equip';btn.textContent='Equip';btn.disabled=false;btn.onclick=()=>equipB(id);}
+      }else{
+        btn.className='card-act act-buy';btn.textContent=prices[id]+' ∆';
+        btn.disabled=sian<prices[id];btn.onclick=()=>buyBulb(id,prices[id],btn);
+      }
+    }
+  });
+  // Cooler buttons
+  [1,2].forEach(mk=>{
+    const btn=document.getElementById(`act-cooler${mk}`);
+    const card=document.getElementById(`card-cooler${mk}`);
+    if(!btn||!card)return;
+    if(coolerLevel>=mk){
+      btn.className='card-act act-cooler-on';
+      btn.textContent='✓ Installed';
+      btn.disabled=true;
+      card.classList.add('owned-c');
+    }else{
+      const price=mk===1?80:200;
+      btn.className='card-act act-buy cooler-buy';
+      btn.textContent=price+' ∆';
+      btn.disabled = sian<price || (mk===2&&coolerLevel<1);
+      btn.onclick=()=>buyCooler(mk);
+      if(mk===2&&coolerLevel<1){
+        btn.title='Сначала купи Mk1';
+        btn.style.opacity='0.5';
+      } else {
+        btn.style.opacity='';
+      }
+    }
+  });
+}
+function buyBulb(id,price){
+  if(sian<price){toast('Недостаточно ∆ Sian!');return;}
+  sian-=price;owned.push(id);
+  incSt('buy');addXP(40);playCoin();
+  toast(`Куплено: ${id}! +40 XP`);
+  equipB(id);updBals();refreshShop();save();checkAch();
+}
+function equipB(id){
+  equipped=id;
+  const lbl=document.getElementById('eq-label');
+  if(lbl)lbl.textContent=id.charAt(0).toUpperCase()+id.slice(1);
+  applyShape(id);if(lampOn)applyVisuals();
+  refreshShop();save();
+}
+
+/* ── TEMPERATURE SYSTEM ── */
+const HEAT_RATE  = 1.8;   // °C/sec when on
+const COOL_RATE  = 2.5;   // °C/sec natural cooling when off
+const WARN_TEMP  = 65;
+const HOT_TEMP   = 82;
+const BURN_TEMP  = 100;
+
+// Cooler level: 0=none, 1=Mk1, 2=Mk2
+let coolerLevel = +lsGet('ls_cooler','0')||0;
+
+function getCoolerHeatMult(){ return coolerLevel>=2 ? 0.35 : coolerLevel>=1 ? 0.65 : 1.0; }
+function getCoolerCoolBonus(){ return coolerLevel>=2 ? 2.5 : coolerLevel>=1 ? 1.0 : 0; }
+function getCoolBtnPower(){    return coolerLevel>=2 ? 60  : coolerLevel>=1 ? 35  : 22; }
+function getAutoCool(){        return coolerLevel>=2; } // Mk2 auto-cools while on
+
+function startTempLoop(){
+  if(tempInterval)return;
+  tempInterval=setInterval(()=>{
+    if(lampOn && !overheat){
+      const effectiveHeat = HEAT_RATE * getCoolerHeatMult();
+      const autoCool = getAutoCool() ? getCoolerCoolBonus() : 0;
+      tempC = Math.min(BURN_TEMP, tempC + effectiveHeat - autoCool);
+      if(tempC>=BURN_TEMP) burnout();
+    } else {
+      const coolBonus = COOL_RATE + getCoolerCoolBonus();
+      tempC = Math.max(20, tempC - coolBonus);
+      if(overheat && tempC<=30){
+        overheat=false;
+        document.getElementById('overheat-msg').style.display='none';
+        document.getElementById('tog-btn').disabled=false;
+        document.getElementById('tog-btn').style.opacity='';
+        document.getElementById('lamp-wrap').classList.remove('burning');
+        toast('✅ Лампа остыла — можно включать!');
+      }
+    }
+    updateTempUI();
+  },1000);
+}
+function stopTempLoop(){ if(tempInterval){clearInterval(tempInterval);tempInterval=null;} }
+
+function burnout(){
+  lampOn=false;overheat=true;
+  incSt('burns');addXP(10);
+  playBuzz();toast('🔥 ПЕРЕГРЕВ! Лампочка сгорела — дождись охлаждения!');
+  // Force off visuals
+  document.getElementById('tog-btn').disabled=true;
+  document.getElementById('tog-btn').style.opacity='0.4';
+  document.getElementById('lamp-wrap').classList.add('burning');
+  document.getElementById('overheat-msg').style.display='block';
+  // Turn off lamp visuals
+  const svg=document.getElementById('bulb-svg');
+  svg.style.filter='';svg.classList.remove('rainbow-on');
+  document.getElementById('room-bg').style.background='';
+  document.getElementById('floor-r').style.background='';
+  document.getElementById('glow-orb').classList.remove('on');
+  document.getElementById('tog-btn').classList.remove('active-on');
+  document.getElementById('sdot').classList.remove('on');
+  document.getElementById('stxt').textContent='Lamp is OFF';
+  const bb=document.getElementById('bb'),bu=document.getElementById('bu'),ng=document.getElementById('ng');
+  if(bb)bb.setAttribute('fill','url(#bGOff)');
+  if(bu)bu.setAttribute('fill','url(#bGOff)');
+  if(ng)ng.setAttribute('fill','url(#bGOff)');
+  const ig=document.getElementById('ig');if(ig)ig.setAttribute('fill','rgba(0,0,0,0)');
+  const fil=document.getElementById('fil');if(fil)fil.style.opacity='0.3';
+  stopOnTimer();
+  checkQ();checkAch();
+}
+
+function coolLamp(){
+  const power = getCoolBtnPower();
+  tempC=Math.max(20,tempC-power);
+  incSt('cools');addXP(5);
+  toast(`❄️ Охлаждение: −${power}°C`);
+  updateTempUI();checkQ();checkAch();
+}
+
+function updateTempUI(){
+  const pct=Math.max(0,Math.min(100,(tempC-20)/80*100));
+  const fill=document.getElementById('temp-bar-fill');
+  const val=document.getElementById('temp-val');
+  const hudTemp=document.getElementById('hud-temp');
+  const coolBtn=document.getElementById('cool-btn');
+  const coolInd=document.getElementById('cooler-indicator');
+  const txt=Math.round(tempC)+'°C';
+  if(val)val.textContent=txt;
+  if(hudTemp)hudTemp.textContent=txt;
+  if(fill){
+    fill.style.width=pct+'%';
+    let col='#44ff88';
+    if(tempC>=WARN_TEMP) col='var(--yellow)';
+    if(tempC>=HOT_TEMP)  col='#ff8800';
+    if(tempC>=95)        col='#ff2200';
+    fill.style.background=col;
+  }
+  if(val){
+    val.className='';
+    if(tempC>=95)            val.className='danger';
+    else if(tempC>=HOT_TEMP) val.className='hot';
+    else if(tempC>=WARN_TEMP)val.className='warm';
+  }
+  if(coolBtn) coolBtn.style.display=(tempC>40)?'block':'none';
+  if(coolInd) coolInd.style.display=(coolerLevel>0&&lampOn)?'block':'none';
+  // Fan spin on SVG cards
+  ['card-cooler1','card-cooler2'].forEach((cid,i)=>{
+    const card=document.getElementById(cid);
+    if(!card) return;
+    const fanOn = coolerLevel>=(i+1) && lampOn;
+    const blades=card.querySelectorAll('ellipse[transform]');
+    blades.forEach(b=>{ b.style.animation = fanOn ? `fanSpin ${i===0?'0.55':'0.35'}s linear infinite` : ''; b.style.transformBox='fill-box'; b.style.transformOrigin='26px 26px'; });
+  });
+  const wrap=document.getElementById('lamp-wrap');
+  if(wrap&&!overheat){
+    if(tempC>=95) wrap.classList.add('burning');
+    else wrap.classList.remove('burning');
+  }
+}
+
+/* ── ON TIMER ── */
+let onTimer=null;
+function startOnTimer(){if(!onTimer)onTimer=setInterval(()=>{ incSt('on',1); addXP(0.2|0); },1000);}
+function stopOnTimer(){if(onTimer){clearInterval(onTimer);onTimer=null;}}
+
+/* ── BULB SHAPES ── */
+function applyShape(id){
+  const svg=document.getElementById('bulb-svg');
+  const sh=document.getElementById('bshape');
+  svg.classList.remove('rainbow-on');svg.style.animation='';svg.style.filter='';
+  const shapes={
+    default:`
+      <rect x="58" y="164" width="44" height="8" rx="2" fill="#ccc"/>
+      <rect x="62" y="172" width="36" height="6" rx="1" fill="#bbb"/>
+      <rect x="65" y="178" width="30" height="6" rx="1" fill="#aaa"/>
+      <rect x="62" y="184" width="36" height="10" rx="2" fill="#999"/>
+      <ellipse id="bb" cx="80" cy="112" rx="58" ry="58" fill="url(#bGOff)"/>
+      <path id="bu" d="M58 164 Q55 142 22 112 A58 58 0 0 1 138 112 Q105 142 102 164Z" fill="url(#bGOff)"/>
+      <ellipse id="ig" cx="80" cy="112" rx="40" ry="40" fill="rgba(0,0,0,0)" style="transition:fill 0.5s;"/>
+      <g id="fil" opacity="0.3" style="transition:opacity 0.5s;"><line x1="80" y1="148" x2="80" y2="96" stroke="url(#fGrad)" stroke-width="1.5" stroke-linecap="round"/><polyline points="80,96 65,82 80,74 95,82 80,96" fill="none" stroke="url(#fGrad)" stroke-width="1.5" stroke-linejoin="round"/></g>
+      <ellipse cx="80" cy="112" rx="58" ry="58" fill="url(#hlGrad)" opacity="0.65"/>
+      <rect id="ng" x="64" y="157" width="32" height="10" rx="3" fill="url(#bGOff)" opacity="0.55"/>`,
+    sian:`
+      <rect x="54" y="168" width="52" height="7" rx="2" fill="#c0a045"/>
+      <rect x="56" y="175" width="48" height="6" rx="1" fill="#a08535"/>
+      <rect x="56" y="181" width="48" height="12" rx="2" fill="#888"/>
+      <ellipse id="bb" cx="80" cy="105" rx="67" ry="67" fill="url(#bGOff)"/>
+      <ellipse id="ig" cx="80" cy="105" rx="48" ry="48" fill="rgba(0,0,0,0)" style="transition:fill 0.5s;"/>
+      <g id="fil" opacity="0.38" style="transition:opacity 0.5s;">
+        <line x1="80" y1="158" x2="80" y2="78" stroke="url(#fGrad)" stroke-width="1.5"/>
+        <path d="M44 106 Q50 92 56 106 Q62 120 68 106 Q74 92 80 106 Q86 120 92 106 Q98 92 104 106 Q110 120 116 106" fill="none" stroke="url(#fGrad)" stroke-width="1.5"/>
+        <line x1="44" y1="106" x2="44" y2="120"/><line x1="80" y1="106" x2="80" y2="120"/><line x1="116" y1="106" x2="116" y2="120"/>
+      </g>
+      <ellipse cx="80" cy="105" rx="67" ry="67" fill="url(#hlGrad)" opacity="0.55"/>
+      <path id="bu" d="M0,0" fill="none"/>
+      <rect id="ng" x="0" y="0" width="0" height="0"/>`,
+    lightsian:`
+      <rect x="58" y="164" width="44" height="7" rx="2" fill="#d4a030"/>
+      <rect x="60" y="171" width="40" height="6" rx="1" fill="#c09020"/>
+      <rect x="60" y="177" width="40" height="14" rx="2" fill="#888"/>
+      <ellipse id="bb" cx="80" cy="108" rx="58" ry="58" fill="url(#bGOff)"/>
+      <path id="bu" d="M58 164 Q55 142 22 108 A58 58 0 0 1 138 108 Q105 142 102 164Z" fill="url(#bGOff)"/>
+      <ellipse id="ig" cx="80" cy="108" rx="40" ry="40" fill="rgba(0,0,0,0)" style="transition:fill 0.5s;"/>
+      <g id="fil" opacity="0.38" style="transition:opacity 0.5s;">
+        <ellipse cx="80" cy="105" rx="24" ry="30" fill="none" stroke="url(#fGrad)" stroke-width="1.5"/>
+        <line x1="80" y1="75" x2="80" y2="148" stroke="url(#fGrad)" stroke-width="1.5"/>
+        <path d="M56 90 Q68 76 80 74 Q92 76 104 90" fill="none" stroke="url(#fGrad)" stroke-width="1.4"/>
+        <path d="M56 120 Q68 134 80 136 Q92 134 104 120" fill="none" stroke="url(#fGrad)" stroke-width="1.4"/>
+      </g>
+      <ellipse cx="80" cy="108" rx="58" ry="58" fill="url(#hlGrad)" opacity="0.62"/>
+      <rect id="ng" x="64" y="157" width="32" height="10" rx="3" fill="url(#bGOff)" opacity="0.5"/>`,
+    rainbowsian:`
+      <rect x="56" y="155" width="48" height="10" rx="3" fill="#e0e0e0"/>
+      <rect x="58" y="165" width="44" height="6" rx="2" fill="#d0d0d0"/>
+      <rect x="60" y="171" width="40" height="22" rx="2" fill="#888"/>
+      <ellipse id="bb" cx="80" cy="106" rx="60" ry="60" fill="url(#bGOff)"/>
+      <path id="bu" d="M58 155 Q55 136 20 106 A60 60 0 0 1 140 106 Q105 136 102 155Z" fill="url(#bGOff)"/>
+      <ellipse id="ig" cx="80" cy="106" rx="46" ry="46" fill="rgba(0,0,0,0)" style="transition:fill 0.5s;"/>
+      <g id="fil" opacity="0" style="transition:opacity 0.5s;"></g>
+      <ellipse cx="80" cy="106" rx="60" ry="60" fill="url(#hlGrad)" opacity="0.52"/>
+      <text x="80" y="116" text-anchor="middle" font-size="24" fill="rgba(150,150,150,0.28)" font-family="sans-serif" font-weight="bold">Я</text>
+      <rect id="ng" x="64" y="148" width="32" height="10" rx="3" fill="url(#bGOff)" opacity="0.38"/>`,
+  };
+  sh.innerHTML = shapes[id] || shapes.default;
+}
+
+/* ── VISUALS ── */
+function applyGrad(col){
+  const g=document.getElementById('bGOn');if(!g)return;
+  g.children[0].setAttribute('stop-color',col.c1);
+  g.children[1].setAttribute('stop-color',col.c2);
+  g.children[2].setAttribute('stop-color',col.c3);
+  g.children[3].setAttribute('stop-color',col.c4);
+}
+function applyVisuals(){
+  const col=COLORS[curColor],pct=brightness/100;
+  const svg=document.getElementById('bulb-svg');
+  const rb=document.getElementById('room-bg');
+  const fr=document.getElementById('floor-r');
+  const go=document.getElementById('glow-orb');
+  const ig=document.getElementById('ig');
+  if(!ig)return;
+  const isRB=equipped==='rainbowsian';
+  applyGrad(col);
+  if(lampOn){
+    if(isRB){
+      svg.classList.add('rainbow-on');
+      rb.style.background=`radial-gradient(ellipse 70% 60% at 50% 28%,rgba(200,100,255,${0.2*pct}) 0%,rgba(80,80,200,${0.12*pct}) 30%,rgba(10,6,0,0.98) 65%,#000 100%)`;
+      fr.style.background=`linear-gradient(to top,rgba(180,80,255,${0.1*pct}) 0%,transparent 100%)`;
+      go.style.background='radial-gradient(circle,rgba(200,100,255,0.55) 0%,transparent 70%)';
+      ig.setAttribute('fill',`rgba(200,150,255,${0.42*pct})`);
+    }else{
+      svg.classList.remove('rainbow-on');
+      svg.style.filter=`drop-shadow(0 0 30px rgba(${col.glow},${0.88*pct})) drop-shadow(0 0 70px rgba(${col.glow},${0.62*pct})) drop-shadow(0 0 130px rgba(${col.glow},${0.32*pct}))`;
+      rb.style.background=`radial-gradient(ellipse 70% 60% at 50% 28%,rgba(${col.r1},${0.35*pct}) 0%,rgba(${col.r2},${0.18*pct}) 30%,rgba(10,6,0,0.98) 65%,#000 100%)`;
+      fr.style.background=`linear-gradient(to top,rgba(${col.fl},${0.12*pct}) 0%,transparent 100%)`;
+      go.style.background=`radial-gradient(circle,rgba(${col.glow},0.58) 0%,transparent 70%)`;
+      ig.setAttribute('fill',`rgba(${col.inner},${0.5*pct})`);
+    }
+  }else{
+    svg.classList.remove('rainbow-on');svg.style.filter='';
+    rb.style.background='';fr.style.background='';
+    go.style.background=`radial-gradient(circle,rgba(${col.glow},0.5) 0%,transparent 70%)`;
+    ig.setAttribute('fill','rgba(0,0,0,0)');
+  }
+}
+
+/* ── TOGGLE ── */
+function toggleLamp(){
+  if(overheat){toast('⚠️ Лампа перегрета! Подожди охлаждения.');return;}
+  lampOn=!lampOn;
+  playClick(lampOn);incSt('sw');addXP(1);
+  const svg=document.getElementById('bulb-svg');
+  const rb=document.getElementById('room-bg');
+  const fr=document.getElementById('floor-r');
+  const go=document.getElementById('glow-orb');
+  const tb=document.getElementById('tog-btn');
+  const sd=document.getElementById('sdot');
+  const st=document.getElementById('stxt');
+  const fil=document.getElementById('fil');
+  const bb=document.getElementById('bb'),bu=document.getElementById('bu'),ng=document.getElementById('ng');
+  if(lampOn){
+    svg.classList.add('flicker');
+    svg.addEventListener('animationend',()=>svg.classList.remove('flicker'),{once:true});
+    go.classList.add('on');tb.classList.add('active-on');sd.classList.add('on');st.textContent='Lamp is ON';
+    if(bb)bb.setAttribute('fill','url(#bGOn)');
+    if(bu)bu.setAttribute('fill','url(#bGOn)');
+    if(ng)ng.setAttribute('fill','url(#bGOn)');
+    if(fil)fil.style.opacity=equipped==='rainbowsian'?'0':'1';
+    startOnTimer();
+  }else{
+    svg.style.filter='';svg.classList.remove('rainbow-on');
+    rb.style.background='';fr.style.background='';
+    go.classList.remove('on');tb.classList.remove('active-on');sd.classList.remove('on');st.textContent='Lamp is OFF';
+    if(bb)bb.setAttribute('fill','url(#bGOff)');
+    if(bu)bu.setAttribute('fill','url(#bGOff)');
+    if(ng)ng.setAttribute('fill','url(#bGOff)');
+    const ig=document.getElementById('ig');if(ig)ig.setAttribute('fill','rgba(0,0,0,0)');
+    if(fil)fil.style.opacity='0.3';
+    stopOnTimer();
+  }
+  applyVisuals();checkQ();checkAch();
+}
+
+/* ── COLOR & BRIGHTNESS ── */
+function setColor(k){
+  if(equipped==='rainbowsian'){toast('Rainbowsian сам выбирает цвет! 🌈');return;}
+  curColor=k;
+  document.querySelectorAll('.sw').forEach(s=>s.classList.remove('active'));
+  const sw=document.querySelector(`.sw[data-c="${k}"]`);if(sw)sw.classList.add('active');
+  document.getElementById('col-name').textContent=COLORS[k].name;
+  colorsTried.add(k);qStats['ct']=colorsTried.size;
+  addXP(2);checkQ();checkAch();save();applyVisuals();
+}
+function updateBr(v){
+  brightness=+v;
+  document.documentElement.style.setProperty('--brightness',brightness/100);
+  document.getElementById('br-val').textContent=brightness+'%';
+  applyVisuals();
+}
+
+/* ── SETTINGS ── */
+function toggleSettings(){
+  settingsOpen=!settingsOpen;
+  document.getElementById('settings-panel').classList.toggle('open',settingsOpen);
+  document.getElementById('set-btn').classList.toggle('active-on',settingsOpen);
+}
+document.addEventListener('click',e=>{
+  const p=document.getElementById('settings-panel'),b=document.getElementById('set-btn');
+  if(settingsOpen&&!p.contains(e.target)&&!b.contains(e.target)){
+    settingsOpen=false;p.classList.remove('open');b.classList.remove('active-on');
+  }
+});
+
+/* ── PROMO ── */
+let promoMsgTimer=null;
+function redeemPromo(){
+  const inp=document.getElementById('promo-inp');
+  const msg=document.getElementById('promo-msg');
+  const code=inp.value.trim().toUpperCase();
+  if(!code){showPromoMsg('Введи промокод!','err');return;}
+  if(usedPromos.includes(code)){showPromoMsg('Уже использован','used');return;}
+  if(!PROMOS[code]){
+    showPromoMsg('Неверный промокод ✕','err');
+    inp.style.borderColor='rgba(255,68,68,0.5)';
+    setTimeout(()=>inp.style.borderColor='',900);return;
+  }
+  const promo=PROMOS[code];
+  usedPromos.push(code);sian+=promo.reward;totalEarned+=promo.reward;
+  localStorage.setItem('ls_promos',JSON.stringify(usedPromos));
+  addXP(promo.xp);save();updBals();checkQ();checkAch();
+  inp.value='';
+  inp.style.borderColor='rgba(68,255,136,0.5)';
+  setTimeout(()=>inp.style.borderColor='',1100);
+  showPromoMsg('✓ '+promo.label,'ok');
+  playCoin();playCoin();
+  toast('🎉 Промокод активирован — '+promo.label);
+}
+function showPromoMsg(text,type){
+  const msg=document.getElementById('promo-msg');
+  msg.textContent=text;msg.className='promo-msg '+type;
+  if(promoMsgTimer)clearTimeout(promoMsgTimer);
+  promoMsgTimer=setTimeout(()=>{msg.textContent='';msg.className='promo-msg';},3000);
+}
+
+/* ── NAV ── */
+function startGame(){
+  const m=document.getElementById('menu'),r=document.getElementById('room');
+  m.classList.add('hide');
+  setTimeout(()=>{
+    m.style.display='none';r.classList.add('show');
+    setTimeout(()=>document.getElementById('lamp-wrap').classList.add('drop'),100);
+  },800);
+  applyShape(equipped);
+  const lbl=document.getElementById('eq-label');
+  if(lbl)lbl.textContent=equipped.charAt(0).toUpperCase()+equipped.slice(1);
+  startTempLoop();
+}
+function backToMenu(){
+  stopOnTimer();stopTempLoop();lampOn=false;
+  const r=document.getElementById('room'),m=document.getElementById('menu');
+  r.style.opacity='0';r.style.pointerEvents='none';
+  setTimeout(()=>{
+    r.classList.remove('show');r.style.opacity='';r.style.pointerEvents='';
+    document.getElementById('lamp-wrap').classList.remove('drop');
+    m.style.display='';requestAnimationFrame(()=>m.classList.remove('hide'));
+  },500);
+  updBals();
+}
+function openShop(){refreshShop();document.getElementById('shop-ov').classList.add('open');}
+function openQuests(){renderQ();document.getElementById('quests-ov').classList.add('open');}
+function openAch(){renderAch();document.getElementById('ach-ov').classList.add('open');}
+function closeOv(id){document.getElementById(id).classList.remove('open');updBals();}
+
+/* ── MENU ROOM ANIMATION ── */
+function animMenuRoom(){
+  // Shelf lamp flickers gently
+  const slg=document.getElementById('shelf-lamp-glow');
+  const wl=document.getElementById('wall-lamp-svg');
+  if(slg){slg.style.opacity='0.7';slg.style.transition='opacity 2s ease-in-out';}
+  if(wl){wl.classList.add('wl-on');}
+  setInterval(()=>{
+    if(slg){
+      const v=(0.55+Math.random()*0.3).toFixed(2);
+      slg.style.opacity=v;
+    }
+  },1800);
+}
+
+/* ── INIT ── */
+(function(){
+  qStats['ct']=colorsTried.size;
+  updBals();renderQ();renderAch();
+  animMenuRoom();
+  updateTempUI();
+  checkAch();
+})();
+</script>
+</body>
+</html>
